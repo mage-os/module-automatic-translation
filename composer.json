@@ -9,7 +9,7 @@
         "php": ">=8.2 <8.6",
         "magento/framework": "*",
         "magento/module-catalog": "^104.0.0",
-        "deeplcom/deepl-php": "^1",
+        "deepl/deepl-php": "^1",
         "openai-php/client": "^0",
         "google-gemini-php/client": "^1",
         "guzzlehttp/guzzle": "^7.9"
