@@ -7,7 +7,7 @@
                 <resource id="Magento_Backend::stores">
                     <resource id="Magento_Backend::stores_attributes">
                         <resource id="MageOS_AutomaticTranslation::stores_stores"
-                                  title="Product"
+                                  title="Automatic Translation"
                                   translate="title"
                                   sortOrder="30"/>
                     </resource>
