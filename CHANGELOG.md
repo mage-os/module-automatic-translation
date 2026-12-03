@@ -1,4 +1,17 @@
 # Automatic Translation
+## [2.4.3] - 03/12/2026
+### Fixed
+- Fixed products not being processed in batches of 100 when periodic retranslation is enabled, which loaded every matching product of the store at once
+- Fixed the "AI Integration" configuration section being accessible only to full-access administrators: the `Magento_Backend::ai_integration` ACL resource is now declared and can be assigned to user roles
+- Fixed the module ACL resource being titled "Product" in the role resources tree: it is now "Automatic Translation"
+- Fixed the configuration path shown in the "no store-views" message of the product and category translation modal and in the README
+### Removed
+- Removed the URL to non-existent controllers from the CMS page and CMS block "Generate translations" buttons, along with the constants, constructor dependencies and `getCmsBlockId()` method used only to build it
+
+## [2.4.2] - 01/12/2026
+### Changed
+- Replaced the abandoned `deeplcom/deepl-php` Composer package with `deepl/deepl-php`
+
 ## [2.4.1] - 09/11/2026
 ### Fixed
 - Fixed the DeepL, OpenAI and Gemini API keys staying readable in plain text in `core_config_data` after the config path migration: the new `DeleteLegacyConfigPaths` data patch deletes the legacy `automatic_translation/...` rows, first copying any store-specific value to the new `ai_integration/automatic_translation/...` path when none is stored there
@@ -44,6 +57,10 @@
 - Cast nullable values to string/int before using as array index (PHP 8.5 null array key deprecation)
 ### Changed
 - Allowed PHP range widened to `>=8.2 <8.6` in composer.json
+
+## [2.1.1] - 15/04/2026
+### Fixed
+- Fixed type errors when saving products and categories from the admin panel and in the CMS block "Generate translations" button, by casting the store and block IDs to int
 
 ## [2.1.0] - 20/03/2026
 ### Changed
