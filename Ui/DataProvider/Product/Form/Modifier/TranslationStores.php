@@ -107,7 +107,7 @@ class TranslationStores extends AbstractModifier
                             'In order to translate contents you must switch to store-view scope. Please choose one of the following store-views.'
                         ),
                         'noStoresMessage' => __(
-                            'Seems that your product isn\'t associated to any translatable store-view. Please check store-view scopes configurations at "Stores > Configuration > MageOS > Automatic translation with AI".'
+                            'Seems that your product isn\'t associated to any translatable store-view. Please check store-view scopes configurations at "Stores > Configuration > Services > AI Integration > Automatic translation with AI".'
                         ),
                         'content' => '',
                         'storeSwitchUrl' => $this->storeSwitcher->getSwitchUrl(),

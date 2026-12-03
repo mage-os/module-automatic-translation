@@ -80,29 +80,40 @@ class TranslateProducts implements TranslateProductsInterface
             $searchCriteriaBuilder2 = clone $searchCriteriaBuilder;
 
             $this->filterByRetranslationDate($searchCriteriaBuilder, $storeId);
+            $this->setBatchSize($searchCriteriaBuilder);
             $searchCriteria = $searchCriteriaBuilder->create();
             $expiredTranslationProduct = $this->productRepository->getList($searchCriteria)->getItems();
 
             $this->filterByRetranslationDate($searchCriteriaBuilder2, $storeId, false);
             $this->filterBySkipTranslation($searchCriteriaBuilder2);
+            $this->setBatchSize($searchCriteriaBuilder2);
             $searchCriteria2 = $searchCriteriaBuilder2->create();
             $unexpiredButUnskipTranslationProduct = $this->productRepository->getList($searchCriteria2)->getItems();
 
             $products = array_merge($expiredTranslationProduct, $unexpiredButUnskipTranslationProduct);
         } else {
             $this->filterBySkipTranslation($searchCriteriaBuilder);
-
-            $searchCriteriaBuilder->setPageSize(100);
-            $sort = (new \Magento\Framework\Api\SortOrder())
-                ->setField('entity_id')
-                ->setDirection('desc');
-            $searchCriteriaBuilder->setSortOrders([$sort]);
+            $this->setBatchSize($searchCriteriaBuilder);
 
             $searchCriteria = $searchCriteriaBuilder->create();
             $products = $this->productRepository->getList($searchCriteria)->getItems();
         }
 
         return $products;
+    }
+
+    /**
+     * Process products in batches of 100 per run to prevent failures on large catalogs
+     *
+     * @param SearchCriteriaBuilder $searchCriteriaBuilder
+     */
+    protected function setBatchSize(SearchCriteriaBuilder $searchCriteriaBuilder): void
+    {
+        $searchCriteriaBuilder->setPageSize(100);
+        $sort = (new \Magento\Framework\Api\SortOrder())
+            ->setField('entity_id')
+            ->setDirection('desc');
+        $searchCriteriaBuilder->setSortOrders([$sort]);
     }
 
     /**
