@@ -59,7 +59,7 @@ If, however, there are many products to be retranslated or the underlying conten
 
 ### Translation Engines
 - **DeepL**, **OpenAI** and **Google Gemini** are the supported engines by default. You can easily extend the module to support additional translation engines by creating a class that implements the `MageOS\AutomaticTranslation\Api\TranslatorInterface`.
-- The engine is selected under **Stores > Configuration > MageOS > Automatic translation with AI > Translation engine**.
+- The engine is selected under **Stores > Configuration > Services > AI Integration > Automatic translation with AI > Translation engine**.
 
 ### Configuration Options
 
