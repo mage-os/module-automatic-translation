@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MageOS\AutomaticTranslation\Block\Adminhtml\CmsPage;
 
 use Magento\Backend\Block\Widget\Context;
-use Magento\Backend\Model\UrlInterface;
 use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Cms\Block\Adminhtml\Page\Edit\GenericButton;
 use Magento\Framework\View\Element\UiComponent\Control\ButtonProviderInterface;
@@ -14,20 +13,16 @@ use MageOS\AutomaticTranslation\Helper\Service;
 
 class GenerateTranslationsButton extends GenericButton implements ButtonProviderInterface
 {
-    const CMSPAGE_TRANSLATION_CONTROLLER_PATH = 'automatic_translation/cms_page/generate';
-
     /**
      * @param Context $context
      * @param PageRepositoryInterface $pageRepository
      * @param ModuleConfig $moduleConfig
-     * @param UrlInterface $url
      * @param Service $service
      */
     public function __construct(
         Context $context,
         PageRepositoryInterface $pageRepository,
         protected ModuleConfig $moduleConfig,
-        protected UrlInterface $url,
         protected Service $service
     ) {
         parent::__construct($context, $pageRepository);
@@ -46,17 +41,10 @@ class GenerateTranslationsButton extends GenericButton implements ButtonProvider
             return [];
         }
 
-        $params = [
-            'id' => $this->getPageId()
-        ];
-
         return [
             'label' => __('Generate translations'),
             'class' => 'action-secondary',
-            'on_click' => 'window.mageosTranslationPopup("' . $this->url->getUrl(
-                    self::CMSPAGE_TRANSLATION_CONTROLLER_PATH,
-                    $params
-                ) . '")',
+            'on_click' => 'window.mageosTranslationPopup()',
             'sort_order' => 10
         ];
     }

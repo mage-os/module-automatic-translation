@@ -41,10 +41,9 @@ define([
             /**
              * Confirmation popup
              *
-             * @param {String} url
              * @returns {Boolean}
              */
-            window.mageosTranslationPopup = function (url) {
+            window.mageosTranslationPopup = function () {
                 confirm({
                     title: self.title,
                     content: content,
