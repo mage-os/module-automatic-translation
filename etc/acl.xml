@@ -5,6 +5,13 @@
         <resources>
             <resource id="Magento_Backend::admin">
                 <resource id="Magento_Backend::stores">
+                    <resource id="Magento_Backend::stores_settings">
+                        <resource id="Magento_Config::config">
+                            <resource id="Magento_Backend::ai_integration"
+                                      title="AI Integration Section"
+                                      translate="title"/>
+                        </resource>
+                    </resource>
                     <resource id="Magento_Backend::stores_attributes">
                         <resource id="MageOS_AutomaticTranslation::stores_stores"
                                   title="Automatic Translation"
