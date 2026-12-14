@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace MageOS\AutomaticTranslation\Model\Translator;
 
+use DeepL\DeepLException;
 use DeepL\Translator as DeepLTranslator;
 use DeepL\TranslatorFactory as DeepLTranslatorFactory;
 use MageOS\AutomaticTranslation\Api\TranslatorInterface;
 use MageOS\AutomaticTranslation\Helper\ModuleConfig;
-use DeepL\DeepLException;
 
 class DeepL implements TranslatorInterface
 {
-    protected ?string $normalizedTargetLang = null;
+    /** @var string[]|null Supported regional and base codes, shared across store views. */
+    private ?array $targetLanguageCodes = null;
 
     protected ?DeepLTranslator $translator = null;
 
@@ -47,10 +48,10 @@ class DeepL implements TranslatorInterface
         try {
             return $this->translator->translateText($text, $sourceLang, $targetLang, $options)->text;
         } catch (DeepLException $e) {
-            if (str_contains($e->getMessage(), 'is deprecated') && strlen($targetLang) > 2) {
-                return $this->translate($text, substr($targetLang, 0, 2), $sourceLang);
+            if (strlen($targetLang) <= 2 || !str_contains($e->getMessage(), 'is deprecated')) {
+                throw $e;
             }
-            throw new DeepLException($e->getMessage(), $e->getCode(), $e);
+            return $this->translator->translateText($text, $sourceLang, substr($targetLang, 0, 2), $options)->text;
         }
     }
 
@@ -60,27 +61,16 @@ class DeepL implements TranslatorInterface
      */
     protected function normalizeTargetLang(string $lang): string
     {
-        if (!$this->normalizedTargetLang) {
-            if (($lang[2] ?? '') !== '_') {
-                $this->normalizedTargetLang = $lang;
-                return $this->normalizedTargetLang;
-            }
-
-            $lang = str_replace('_', '-', $lang);
-            $targetLanguages = $this->translator->getTargetLanguages();
-
-            /**
-             * @var \DeepL\Language $targetLanguage
-             */
-            foreach ($targetLanguages as $targetLanguage) {
-                if (strtolower($targetLanguage->code) === strtolower($lang)) {
-                    $this->normalizedTargetLang = $lang;
-                    return $this->normalizedTargetLang;
-                }
-            }
-
-            $this->normalizedTargetLang = substr($lang, 0, 2);
+        if (($lang[2] ?? '') !== '_') {
+            return $lang;
         }
-        return $this->normalizedTargetLang;
+
+        $lang = str_replace('_', '-', $lang);
+        $this->targetLanguageCodes ??= array_map(
+            'strtolower',
+            array_column($this->translator->getTargetLanguages(), 'code')
+        );
+
+        return in_array(strtolower($lang), $this->targetLanguageCodes, true) ? $lang : substr($lang, 0, 2);
     }
 }
