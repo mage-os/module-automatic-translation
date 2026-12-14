@@ -50,7 +50,7 @@ class ProductTranslator implements ProductTranslatorInterface
      * @param string $sourceLanguage
      * @param string $storeName
      * @param int $storeId
-     * @throws LocalizedException
+     * @throws Exception
      */
     public function translateProduct(
         ProductInterface $product,
@@ -60,65 +60,71 @@ class ProductTranslator implements ProductTranslatorInterface
         int $storeId = 0
     ): void {
         /** @var $product DataObject|ProductInterface */
-        $attributesToTranslate = $this->moduleConfig->getProductTxtAttributeToTranslate($storeId);
+        $attributes = $this->moduleConfig->getProductTxtAttributeToTranslate($storeId);
+        $product->setStoreId($storeId);
+        $translations = [];
+        $originalValues = [];
+        $transactionStarted = false;
+        $attributeCode = null;
+        // EAV retains buffered writes after a failed insert. Isolate them per product.
+        $resource = clone $this->productResource;
 
-        foreach ($attributesToTranslate as $attributeCode) {
-            if ($attributeCode === TextAttributes::GALLERY_ALT_ATTRIBUTE_CODE) {
-                $product->setStoreId($storeId);
-                $this->translateGalleryAlternativeTexts($product, $storeId, $targetLanguage, $sourceLanguage);
-            } else {
-                $textToTranslate = $product->getData($attributeCode);
-                if (!is_string($textToTranslate) || empty($textToTranslate)) {
+        try {
+            // Complete provider calls before opening the transaction or writing any text attributes.
+            foreach ($attributes as $attributeCode) {
+                if ($attributeCode === TextAttributes::GALLERY_ALT_ATTRIBUTE_CODE) {
                     continue;
                 }
-                try {
-                    $parsedContent = $this->serviceHelper->parsePageBuilderHtmlBox($textToTranslate);
-                    $textTranslated = $this->translateParsedContent(
-                        $parsedContent,
-                        $textToTranslate,
-                        $targetLanguage,
-                        $sourceLanguage
-                    );
 
-                    if ($textToTranslate !== $textTranslated) {
-                        $product->setData($attributeCode, $textTranslated);
-                        $this->productResource->saveAttribute($product, $attributeCode);
-
-                        if ($this->moduleConfig->enableUrlRewrite($storeId) && $attributeCode === 'url_key') {
-                            $this->appendRewrites->execute([$product], [$storeId]);
-                        }
-                    }
-                } catch (Exception $e) {
-                    $this->logger->debug('Error when translating the product');
-                    $this->logger->debug('Product sku: ' . $product->getSku());
-                    $this->logger->debug('Store: ' . $storeName . '(id ' . $storeId . ')');
-                    $this->logger->debug('Attribute: ' . $attributeCode);
-                    $this->logger->debug($e->getMessage());
-                    $this->logger->debug('-------------------------');
+                $text = $product->getData($attributeCode);
+                if (!is_string($text) || trim($text) === '') {
+                    continue;
+                }
+                $translated = $this->translateParsedContent(
+                    $this->serviceHelper->parsePageBuilderHtmlBox($text),
+                    $text,
+                    $targetLanguage,
+                    $sourceLanguage
+                );
+                if (trim($translated) === '') {
+                    throw new LocalizedException(__('The product attribute translation was empty.'));
+                }
+                if ($text !== $translated) {
+                    $translations[$attributeCode] = $translated;
                 }
             }
-        }
 
-        $product->setData(AttributeProviderInterface::SKIP_TRANSLATION, true);
-        try {
-            $this->productResource->saveAttribute($product, AttributeProviderInterface::SKIP_TRANSLATION);
-        } catch (Exception $e) {
-            $this->logger->debug('Error when flagging product as "already translated"');
-            $this->logger->debug('Product sku: ' . $product->getSku());
-            $this->logger->debug('Store: ' . $storeName . '(id ' . $storeId . ')');
-            $this->logger->debug($e->getMessage());
-            $this->logger->debug('-------------------------');
-        }
+            if (in_array(TextAttributes::GALLERY_ALT_ATTRIBUTE_CODE, $attributes, true)) {
+                $attributeCode = TextAttributes::GALLERY_ALT_ATTRIBUTE_CODE;
+                $this->translateGalleryAlternativeTexts($product, $storeId, $targetLanguage, $sourceLanguage);
+            }
 
-        $product->setData(AttributeProviderInterface::LAST_TRANSLATION, date('Y-m-d H:i:s'));
-        try {
-            $this->productResource->saveAttribute($product, AttributeProviderInterface::LAST_TRANSLATION);
+            $translations[AttributeProviderInterface::LAST_TRANSLATION] = date('Y-m-d H:i:s');
+            $translations[AttributeProviderInterface::SKIP_TRANSLATION] = true;
+            $resource->beginTransaction();
+            $transactionStarted = true;
+            foreach ($translations as $attributeCode => $value) {
+                $originalValues[$attributeCode] = $product->getData($attributeCode);
+                $product->setData($attributeCode, $value);
+                $resource->saveAttribute($product, $attributeCode);
+                if ($attributeCode === 'url_key' && $this->moduleConfig->enableUrlRewrite($storeId)) {
+                    $this->appendRewrites->execute([$product], [$storeId]);
+                }
+            }
+            $resource->commit();
         } catch (Exception $e) {
-            $this->logger->debug('Error when saving translation date and time');
-            $this->logger->debug('Product sku: ' . $product->getSku());
-            $this->logger->debug('Store: ' . $storeName . '(id ' . $storeId . ')');
-            $this->logger->debug($e->getMessage());
-            $this->logger->debug('-------------------------');
+            if ($transactionStarted) {
+                $resource->rollBack();
+                $product->addData($originalValues);
+            }
+            $this->logger->error('Product translation failed', [
+                'sku' => $product->getSku(),
+                'store' => $storeName,
+                'store_id' => $storeId,
+                'attribute' => $attributeCode,
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
         }
     }
 
