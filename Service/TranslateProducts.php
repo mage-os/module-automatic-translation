@@ -12,6 +12,7 @@ use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Framework\Api\FilterBuilder;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\DataObject;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Store\Model\StoreManagerInterface;
 use MageOS\AutomaticTranslation\Api\AttributeProviderInterface;
 use MageOS\AutomaticTranslation\Api\ProductTranslatorInterface;
@@ -43,11 +44,13 @@ class TranslateProducts implements TranslateProductsInterface
 
     /**
      * @return void
+     * @throws LocalizedException
      */
     public function translateProducts(): void
     {
         $storeToTranslate = $this->serviceHelper->getStoresToTranslate();
         $sourceLanguage = $this->moduleConfig->getSourceLanguage();
+        $failures = 0;
 
         foreach ($storeToTranslate as $storeId => $storeName) {
             $targetLanguage = $this->moduleConfig->getDestinationLanguage($storeId);
@@ -55,14 +58,25 @@ class TranslateProducts implements TranslateProductsInterface
 
             /** @var $product DataObject|ProductInterface */
             foreach ($productsToTranslate as $product) {
-                $this->productTranslator->translateProduct(
-                    $product,
-                    $targetLanguage,
-                    $sourceLanguage,
-                    $storeName,
-                    $storeId
-                );
+                try {
+                    $this->productTranslator->translateProduct(
+                        $product,
+                        $targetLanguage,
+                        $sourceLanguage,
+                        $storeName,
+                        $storeId
+                    );
+                } catch (\Exception) {
+                    // Finish the batch before reporting the logged failures to CLI or cron.
+                    ++$failures;
+                }
             }
+        }
+
+        if ($failures > 0) {
+            throw new LocalizedException(
+                __('Some product translations failed (%1). See var/log/translate-product.log.', $failures)
+            );
         }
     }
 

@@ -18,6 +18,7 @@ interface ProductTranslatorInterface
      * @param string $storeName
      * @param int $storeId
      * @return void
+     * @throws \Exception If a required translation or write fails.
      */
     public function translateProduct(
         ProductInterface $product,
