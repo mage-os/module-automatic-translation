@@ -142,47 +142,56 @@ class ProductTranslator implements ProductTranslatorInterface
                 ->getAttribute(ProductInterface::MEDIA_GALLERY)->getAttributeId()
         );
 
+        $translations = [];
         foreach ($gallery as $mediaImage) {
-            $altTextRows = $this->gallery->loadDataFromTableByValueId(
-                $this->gallery::GALLERY_VALUE_TABLE,
-                [$mediaImage["value_id"]]
+            // Magento resolves the store label with a fallback to the default label.
+            $label = $mediaImage['label'];
+            if (!is_string($label) || trim($label) === '') {
+                continue;
+            }
+
+            $translated = $this->translator->translate($label, $targetLanguage, $sourceLanguage);
+            if (trim($translated) === '') {
+                throw new LocalizedException(__('The gallery label translation was empty.'));
+            }
+            $translations[(int)$mediaImage['value_id']] = $translated;
+        }
+
+        if (!$translations) {
+            return;
+        }
+
+        $linkField = $this->productResource->getLinkField();
+        $productId = (int)$product->getData($linkField);
+        $rows = $this->gallery->loadDataFromTableByValueId(
+            Gallery::GALLERY_VALUE_TABLE,
+            array_keys($translations),
+            $storeId,
+            ['record_id', 'value_id', $linkField]
+        );
+        foreach ($rows as $row) {
+            // A gallery value can be shared by multiple products.
+            $valueId = (int)$row['value_id'];
+            if ((int)$row[$linkField] !== $productId || !isset($translations[$valueId])) {
+                continue;
+            }
+            $this->gallery->getConnection()->update(
+                $this->gallery->getTable(Gallery::GALLERY_VALUE_TABLE),
+                ['label' => $translations[$valueId]],
+                ['record_id = ?' => (int)$row['record_id']]
             );
-            $textToTranslate = null;
-            $translationPosition = 0;
-            $translationDisabled = 0;
+            unset($translations[$valueId]);
+        }
 
-            foreach ($altTextRows as $altTextRow) {
-                if ($altTextRow["store_id"] === "0") {
-                    $textToTranslate = $altTextRow["label"];
-                }
-                if ($altTextRow["store_id"] === (string)$storeId) {
-                    $translationPosition = $altTextRow["position"];
-                    $textToTranslate = $altTextRow["label"];
-                    $translationDisabled = $altTextRow["disabled"];
-                    $this->gallery->deleteGalleryValueInStore(
-                        $mediaImage["value_id"],
-                        $product->getId(),
-                        $storeId
-                    );
-                    break;
-                }
-            }
-
-            if (is_string($textToTranslate) && !empty($textToTranslate)) {
-                $translatedText = $this->translator->translate(
-                    $textToTranslate,
-                    $targetLanguage,
-                    $sourceLanguage
-                );
-                $this->gallery->insertGalleryValueInStore([
-                    "value_id" => $mediaImage["value_id"],
-                    "store_id" => $storeId,
-                    "entity_id" => $product->getId(),
-                    "label" => $translatedText,
-                    "position" => $translationPosition,
-                    "disabled" => $translationDisabled
-                ]);
-            }
+        foreach ($translations as $valueId => $label) {
+            $this->gallery->insertGalleryValueInStore([
+                'value_id' => $valueId,
+                'store_id' => $storeId,
+                $linkField => $productId,
+                'label' => $label,
+                'position' => null,
+                'disabled' => null,
+            ]);
         }
     }
 
