@@ -1,4 +1,11 @@
 # Automatic Translation
+## [2.4.4] - 15/12/2026
+### Fixed
+- Fixed DeepL translating every store view into the language of the first store processed by the product cron: the target language is now resolved per store view, the supported languages are fetched once, and a deprecated regional code is retried once with its base code (#85)
+- Fixed image label translation overwriting the store-level position and visibility of gallery images: only the label is updated on existing store rows, new store labels inherit position and visibility from the default row, blank source labels are skipped, blank translations are rejected and nothing is written if any label fails (#86)
+- Fixed failed product translations being marked as completed and never retried: text attributes, last translation date and skip flag are now saved in a single transaction and rolled back on failure, other products and stores are still processed, and the CLI or cron reports the partial failure (#87)
+- Fixed Page Builder content translation rewriting links, attributes, scripts and styles: only the text nodes of text, heading and HTML Code blocks are translated, while Magento link directives, widget parameters and encoded HTML Code fragments are kept intact (#88)
+
 ## [2.4.3] - 03/12/2026
 ### Fixed
 - Fixed products not being processed in batches of 100 when periodic retranslation is enabled, which loaded every matching product of the store at once
