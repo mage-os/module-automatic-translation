@@ -77,42 +77,27 @@ class TranslateParsedContent
             throw new RuntimeException(sprintf('preg_replace_callback failed with error %d', preg_last_error()));
         }
 
-        $requestPostValue = html_entity_decode(htmlspecialchars_decode($result));
-
         [$requestPostValue, $widgetMap] = $this->extractPlaceholders(
-            $requestPostValue,
+            $result,
             self::WIDGET_PATTERN,
             'WIDGET_PLACEHOLDER_'
         );
 
-        foreach ($parsedContent as $parsedString) {
-            $pos = strpos($requestPostValue, $parsedString["source"]);
-
-            if ($pos !== false) {
-                $translation = $this->translator->translate(
-                    $parsedString["source"],
-                    $destinationLanguage
-                );
-                $requestPostValue = substr_replace(
-                    $requestPostValue,
-                    $translation,
-                    $pos,
-                    strlen($parsedString["source"])
-                );
-            }
-        }
-
-        $result = str_contains($requestPostValue, 'data-content-type="html"')
-            ? $this->serviceHelper->encodePageBuilderHtmlBox($requestPostValue)
-            : $requestPostValue;
+        $result = $this->serviceHelper->translatePageBuilderText(
+            $requestPostValue,
+            $parsedContent,
+            fn(string $text): string => $this->translator->translate($text, $destinationLanguage)
+        );
 
         foreach ($widgetMap as $key => $widget) {
-            $result = str_replace(
-                $key,
-                $this->translateWidgetParams($widget, $destinationLanguage),
-                $result
-            );
+            $encoded = str_contains($widget, '=&quot;');
+            if ($encoded) {
+                $widget = htmlspecialchars_decode($widget, ENT_COMPAT);
+            }
+            $translated = $this->translateWidgetParams($widget, $destinationLanguage);
+            $widgetMap[$key] = $encoded ? htmlspecialchars($translated, ENT_COMPAT, 'UTF-8') : $translated;
         }
+        $result = strtr($result, $widgetMap);
 
         foreach ($contentSettingsMap as $key => $value) {
             $result = str_replace(
@@ -244,10 +229,8 @@ class TranslateParsedContent
 
         $outer['data'] = json_encode($data, self::JSON_ENCODE_FLAGS);
 
-        if (isset($outer['preview']) && !empty($translations)) {
-            foreach ($translations as $original => $translated) {
-                $outer['preview'] = str_replace($original, $translated, $outer['preview']);
-            }
+        if (is_string($outer['preview'] ?? null) && $translations) {
+            $outer['preview'] = $this->serviceHelper->translateWidgetPreview($outer['preview'], $translations);
         }
 
         return htmlspecialchars(

@@ -208,16 +208,10 @@ class ProductTranslator implements ProductTranslatorInterface
             );
         }
 
-        $textTranslated = html_entity_decode(htmlspecialchars_decode($textToTranslate));
-
-        foreach ($parsedContent as $parsedString) {
-            $textTranslated = str_replace(
-                $parsedString["source"],
-                $this->translator->translate($parsedString["source"], $targetLanguage),
-                $textTranslated
-            );
-        }
-
-        return $this->serviceHelper->encodePageBuilderHtmlBox($textTranslated);
+        return $this->serviceHelper->translatePageBuilderText(
+            $textToTranslate,
+            $parsedContent,
+            fn(string $text): string => $this->translator->translate($text, $targetLanguage, $sourceLanguage)
+        );
     }
 }
