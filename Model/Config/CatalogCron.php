@@ -51,7 +51,7 @@ class CatalogCron extends Value
      */
     public function afterSave(): static
     {
-        $expression = $this->getData($this->expression);
+        $expression = $this->getValue();
 
         try {
             $this->valueFactory->create()->load(
