@@ -15,6 +15,12 @@
         "google-gemini-php/client": "^1",
         "guzzlehttp/guzzle": "^7.9"
     },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://mirror.mage-os.org"
+        }
+    ],
     "authors": [
         {
             "name": "Samuele Martini",
@@ -32,5 +38,8 @@
         "psr-4": {
             "MageOS\\AutomaticTranslation\\": ""
         }
+    },
+    "config": {
+        "allow-plugins": false
     }
 }
