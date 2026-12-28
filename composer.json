@@ -9,6 +9,7 @@
         "php": ">=8.2 <8.6",
         "magento/framework": "*",
         "magento/module-catalog": "^104.0.0",
+        "magento/module-cron": "^100.4.0",
         "deepl/deepl-php": "^1",
         "openai-php/client": "^0",
         "google-gemini-php/client": "^1",
